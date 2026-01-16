@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'notifications_page.dart';
 import 'friends_page.dart';
+import 'login_page.dart';
+import '../services/supabase_service.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -11,19 +13,41 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
-  
-  final List<Widget> _pages = [
-    const HomeTab(),
-    const FriendsPage(),
-    const WatchTab(),
-    const MarketplaceTab(),
-    const NotificationsPage(),
-  ];
+
+  void _handleSignOut() async {
+    try {
+      await SupabaseService.signOut();
+      if (mounted) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => const LoginPage()),
+          (route) => false,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Sign out failed: ${e.toString().replaceAll('Exception: ', '')}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_selectedIndex],
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          HomeTab(onSignOut: _handleSignOut),
+          const FriendsPage(),
+          const WatchTab(),
+          const MarketplaceTab(),
+          const NotificationsPage(),
+        ],
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: (index) {
@@ -62,7 +86,9 @@ class _HomePageState extends State<HomePage> {
 }
 
 class HomeTab extends StatelessWidget {
-  const HomeTab({super.key});
+  final VoidCallback onSignOut;
+  
+  const HomeTab({super.key, required this.onSignOut});
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +136,38 @@ class HomeTab extends StatelessWidget {
               ),
             ),
             onPressed: () {},
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'signout') {
+                onSignOut();
+              }
+            },
+            itemBuilder: (BuildContext context) => [
+              const PopupMenuItem<String>(
+                value: 'signout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout, color: Colors.red),
+                    SizedBox(width: 8),
+                    Text('Sign Out', style: TextStyle(color: Colors.red)),
+                  ],
+                ),
+              ),
+            ],
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                color: Colors.grey[200],
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.person,
+                color: Colors.black87,
+                size: 20,
+              ),
+            ),
           ),
         ],
       ),

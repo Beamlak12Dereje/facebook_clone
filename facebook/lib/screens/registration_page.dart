@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'home_page.dart';
+import '../services/supabase_service.dart';
+import '../widgets/google_sign_in_button.dart';
 
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({super.key});
@@ -19,6 +21,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
   String _selectedGender = 'Male';
   DateTime? _selectedDate;
 
@@ -32,23 +35,88 @@ class _RegistrationPageState extends State<RegistrationPage> {
     super.dispose();
   }
 
-  void _handleRegistration() {
+  void _handleRegistration() async {
     if (_formKey.currentState!.validate()) {
+      if (_selectedDate == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please select your birthday'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
       setState(() {
         _isLoading = true;
       });
 
-      // Simulate registration process
-      Future.delayed(const Duration(seconds: 2), () {
+      try {
+        final userData = {
+          'first_name': _firstNameController.text.trim(),
+          'last_name': _lastNameController.text.trim(),
+          'gender': _selectedGender,
+          'birthday': _selectedDate!.toIso8601String(),
+        };
+
+        await SupabaseService.signUpWithEmail(
+          _emailController.text.trim(),
+          _passwordController.text,
+          userData: userData,
+        );
+        
         if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (context) => const HomePage()),
           );
         }
-      });
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Registration failed: ${e.toString().replaceAll('Exception: ', '')}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
+      }
+    }
+  }
+
+  void _handleGoogleSignIn() async {
+    setState(() {
+      _isGoogleLoading = true;
+    });
+
+    try {
+      final response = await SupabaseService.signInWithGoogle();
+      
+      if (response != null && mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (context) => const HomePage()),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Google sign-in failed: ${e.toString().replaceAll('Exception: ', '')}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isGoogleLoading = false;
+        });
+      }
     }
   }
 
@@ -497,6 +565,13 @@ class _RegistrationPageState extends State<RegistrationPage> {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 20),
+                  // Google Sign In button
+                  GoogleSignInButton(
+                    onPressed: _handleGoogleSignIn,
+                    isLoading: _isGoogleLoading,
+                    text: 'Sign up with Google',
                   ),
                   const SizedBox(height: 20),
                   // Terms text
